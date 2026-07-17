@@ -21,19 +21,13 @@ function JoinPage() {
     if (c.length !== 6) return toast.error("Enter a 6-character code");
     if (!user) return;
     setBusy(true);
-    const { data: cls, error } = await supabase.from("classes").select("id").eq("code", c).maybeSingle();
-    if (error || !cls) {
-      setBusy(false);
-      return toast.error("Class not found");
-    }
-    const { error: insErr } = await supabase
-      .from("class_members")
-      .insert({ class_id: cls.id, student_id: user.id });
+    const { data, error } = await supabase.rpc("join_class_by_code", { _code: c });
     setBusy(false);
-    if (insErr && !insErr.message.includes("duplicate")) return toast.error(insErr.message);
+    if (error || !data) return toast.error(error?.message ?? "Class not found");
     toast.success("Joined class");
-    navigate({ to: "/classes/$classId", params: { classId: cls.id } });
+    navigate({ to: "/classes/$classId", params: { classId: data as string } });
   }
+
 
   return (
     <div className="min-h-screen bg-background px-5 py-6">
