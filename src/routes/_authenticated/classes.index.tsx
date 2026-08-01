@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Plus, BookMarked, Users } from "lucide-react";
+import { Plus, BookMarked, Users, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser, useUserRole, generateClassCode, classColor, CLASS_COLORS } from "@/lib/supabase-hooks";
 import { BottomNav } from "@/components/BottomNav";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/classes")({
+export const Route = createFileRoute("/_authenticated/classes/")({
   component: ClassesPage,
 });
 
@@ -19,6 +19,7 @@ type ClassRow = {
   code: string;
   color: string;
   teacher_id: string;
+  mock_student_count: number | null;
   member_count?: number;
 };
 
@@ -29,6 +30,7 @@ function ClassesPage() {
   const [loading, setLoading] = useState(true);
   const [profileName, setProfileName] = useState<string>("");
   const [openCreate, setOpenCreate] = useState(false);
+  const [editClass, setEditClass] = useState<ClassRow | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -92,7 +94,9 @@ function ClassesPage() {
               </p>
             </div>
           ) : (
-            classes.map((c) => <ClassCard key={c.id} c={c} />)
+            classes.map((c) => (
+              <ClassCard key={c.id} c={c} isTeacher={role === "teacher"} onEdit={() => setEditClass(c)} />
+            ))
           )}
         </div>
 
@@ -121,12 +125,23 @@ function ClassesPage() {
           userId={user?.id ?? ""}
         />
       )}
+      {role === "teacher" && (
+        <EditCountDialog
+          cls={editClass}
+          onOpenChange={(v) => !v && setEditClass(null)}
+          onSaved={() => {
+            setEditClass(null);
+            loadClasses();
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function ClassCard({ c }: { c: ClassRow }) {
+function ClassCard({ c, isTeacher, onEdit }: { c: ClassRow; isTeacher: boolean; onEdit: () => void }) {
   const color = classColor(c.color);
+  const count = c.mock_student_count ?? c.member_count ?? 0;
   return (
     <Link
       to="/classes/$classId"
@@ -148,15 +163,81 @@ function ClassCard({ c }: { c: ClassRow }) {
         )}
         <div className="flex items-center gap-2">
           <Users className="h-4 w-4" />
-          {c.member_count} students
+          {count} students
+          {isTeacher && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onEdit();
+              }}
+              className="ml-auto rounded-full p-1.5 hover:bg-accent"
+              aria-label="Edit student count"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
     </Link>
   );
 }
 
+function EditCountDialog({
+  cls,
+  onOpenChange,
+  onSaved,
+}: {
+  cls: ClassRow | null;
+  onOpenChange: (v: boolean) => void;
+  onSaved: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (cls) setValue(String(cls.mock_student_count ?? cls.member_count ?? 0));
+  }, [cls]);
+
+  async function save() {
+    if (!cls) return;
+    const n = parseInt(value, 10);
+    if (isNaN(n) || n < 0) return toast.error("Enter a valid number");
+    setBusy(true);
+    const { error } = await supabase.from("classes").update({ mock_student_count: n }).eq("id", cls.id);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Student count updated");
+    onSaved();
+  }
+
+  return (
+    <Dialog open={!!cls} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit students joined</DialogTitle>
+        </DialogHeader>
+        <input
+          type="number"
+          min={0}
+          className="w-full rounded-lg bg-input px-4 py-3 outline-none"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <DialogFooter>
+          <Button onClick={save} disabled={busy} className="w-full">
+            {busy ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function CreateClassDialog({
   open,
+
   onOpenChange,
   onCreated,
   userId,

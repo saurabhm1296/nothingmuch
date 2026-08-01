@@ -113,6 +113,7 @@ export type Database = {
           color: string
           created_at: string
           id: string
+          mock_student_count: number | null
           name: string
           subject: string
           teacher_id: string
@@ -122,6 +123,7 @@ export type Database = {
           color?: string
           created_at?: string
           id?: string
+          mock_student_count?: number | null
           name: string
           subject?: string
           teacher_id: string
@@ -131,6 +133,7 @@ export type Database = {
           color?: string
           created_at?: string
           id?: string
+          mock_student_count?: number | null
           name?: string
           subject?: string
           teacher_id?: string
