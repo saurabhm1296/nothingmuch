@@ -12,8 +12,9 @@ export const Route = createFileRoute("/_authenticated/classes/$classId")({
 });
 
 type Cls = { id: string; name: string; subject: string; code: string; color: string; teacher_id: string };
-type Sess = { id: string; token: string; expires_at: string; created_at: string };
+type Sess = { id: string; token: string; expires_at: string; created_at: string; title: string };
 type Rec = { id: string; marked_at: string; student_id: string; session_id: string };
+type Member = { student_id: string; full_name: string; email: string };
 
 function ClassDetailPage() {
   const { classId } = Route.useParams();
