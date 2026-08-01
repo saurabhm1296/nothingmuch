@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { ArrowLeft, QrCode as QrIcon, Users, Clock, RefreshCw, Trash2, Check, X } from "lucide-react";
+import { ArrowLeft, QrCode as QrIcon, Users, Clock, Trash2, Check, X, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser, useUserRole, classColor } from "@/lib/supabase-hooks";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/classes/$classId")({
@@ -12,19 +13,24 @@ export const Route = createFileRoute("/_authenticated/classes/$classId")({
 });
 
 type Cls = { id: string; name: string; subject: string; code: string; color: string; teacher_id: string };
-type Sess = { id: string; token: string; expires_at: string; created_at: string };
+type Sess = { id: string; token: string; expires_at: string; created_at: string; title: string };
 type Rec = { id: string; marked_at: string; student_id: string; session_id: string };
+type Member = { student_id: string; full_name: string; email: string };
 
 function ClassDetailPage() {
   const { classId } = Route.useParams();
   const { user } = useAuthUser();
   const { role } = useUserRole(user?.id);
   const [cls, setCls] = useState<Cls | null>(null);
-  const [session, setSession] = useState<Sess | null>(null);
+  const [sessions, setSessions] = useState<Sess[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [records, setRecords] = useState<Rec[]>([]);
-  const [memberCount, setMemberCount] = useState(0);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [title, setTitle] = useState("");
   const [now, setNow] = useState(Date.now());
+
+  const session = sessions.find((s) => s.id === selectedId) ?? null;
 
   useEffect(() => {
     supabase.from("classes").select("*").eq("id", classId).maybeSingle().then(({ data }) => setCls(data));
@@ -37,46 +43,66 @@ function ClassDetailPage() {
     return () => clearInterval(t);
   }, []);
 
+  useEffect(() => {
+    if (!session) {
+      setQrDataUrl("");
+      setRecords([]);
+      return;
+    }
+    QRCode.toDataURL(`${window.location.origin}/scan?token=${session.token}`, { width: 320, margin: 1 }).then(
+      setQrDataUrl,
+    );
+    loadRecords(session.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
+
+  async function loadRecords(sessionId: string) {
+    const { data } = await supabase
+      .from("attendance_records")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("marked_at", { ascending: false });
+    setRecords(data ?? []);
+  }
+
   async function load() {
     if (!user) return;
-    const { count } = await supabase
-      .from("class_members")
-      .select("*", { count: "exact", head: true })
-      .eq("class_id", classId);
-    setMemberCount(count ?? 0);
+    const { data: mem } = await supabase.from("class_members").select("student_id").eq("class_id", classId);
+    const ids = (mem ?? []).map((m) => m.student_id);
+    if (ids.length) {
+      const { data: profs } = await supabase.from("profiles").select("id,full_name,email").in("id", ids);
+      setMembers(
+        ids.map((id) => {
+          const p = (profs ?? []).find((x) => x.id === id);
+          return { student_id: id, full_name: p?.full_name || "Student", email: p?.email || "" };
+        }),
+      );
+    } else setMembers([]);
 
-    const { data: latest } = await supabase
+    const { data: list } = await supabase
       .from("attendance_sessions")
       .select("*")
       .eq("class_id", classId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setSession(latest ?? null);
-    if (latest) {
-      const url = `${window.location.origin}/scan?token=${latest.token}`;
-      QRCode.toDataURL(url, { width: 320, margin: 1 }).then(setQrDataUrl);
-      const { data: recs } = await supabase
-        .from("attendance_records")
-        .select("*")
-        .eq("session_id", latest.id)
-        .order("marked_at", { ascending: false });
-      setRecords(recs ?? []);
-    } else {
-      setQrDataUrl("");
-      setRecords([]);
-    }
+      .order("created_at", { ascending: false });
+    setSessions(list ?? []);
+    setSelectedId((prev) => prev ?? list?.[0]?.id ?? null);
   }
 
   async function startSession() {
     if (!user) return;
+    const name = title.trim();
+    if (!name) return toast.error("Enter a lecture title");
     const token = crypto.randomUUID();
     const expires_at = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("attendance_sessions")
-      .insert({ class_id: classId, token, expires_at, created_by: user.id });
+      .insert({ class_id: classId, token, expires_at, created_by: user.id, title: name })
+      .select()
+      .maybeSingle();
     if (error) return toast.error(error.message);
-    toast.success("Session started (15 min)");
+    setTitle("");
+    toast.success("Lecture created");
+    setSelectedId(data?.id ?? null);
     load();
   }
 
@@ -88,6 +114,29 @@ function ClassDetailPage() {
       .eq("id", session.id);
     if (error) return toast.error(error.message);
     load();
+  }
+
+  async function deleteSession(id: string) {
+    await supabase.from("attendance_records").delete().eq("session_id", id);
+    const { error } = await supabase.from("attendance_sessions").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    if (selectedId === id) setSelectedId(null);
+    load();
+  }
+
+  async function toggleStudent(studentId: string) {
+    if (!session) return toast.error("Create or select a lecture first");
+    const existing = records.find((r) => r.student_id === studentId);
+    if (existing) {
+      const { error } = await supabase.from("attendance_records").delete().eq("id", existing.id);
+      if (error) return toast.error(error.message);
+    } else {
+      const { error } = await supabase
+        .from("attendance_records")
+        .insert({ session_id: session.id, student_id: studentId });
+      if (error) return toast.error(error.message);
+    }
+    loadRecords(session.id);
   }
 
   if (!cls) return <div className="p-10 text-center text-muted-foreground">Loading…</div>;
@@ -139,60 +188,138 @@ function ClassDetailPage() {
             <span className={`rounded-full px-3 py-1.5 text-xs font-mono font-semibold ${color.chip}`}>{cls.code}</span>
           </div>
           <div className={`mt-3 flex items-center gap-1.5 text-sm ${color.text} opacity-80`}>
-            <Users className="h-4 w-4" /> {memberCount} students
+            <Users className="h-4 w-4" /> {members.length} students
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-3xl px-5 py-6">
+      <div className="mx-auto max-w-3xl space-y-6 px-5 py-6">
         <div className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-lg font-semibold">Attendance Session</h2>
-          {active ? (
-            <>
-              <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                <Clock className="h-4 w-4" />
-                Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-              </div>
-              {qrDataUrl && (
-                <div className="mt-4 flex justify-center">
-                  <img src={qrDataUrl} alt="Attendance QR" className="rounded-xl border border-border" />
-                </div>
-              )}
-              <p className="mt-3 text-center text-xs text-muted-foreground">Students scan to mark attendance</p>
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <Button variant="outline" onClick={startSession}>
-                  <RefreshCw className="mr-2 h-4 w-4" /> New Session
-                </Button>
-                <Button variant="destructive" onClick={endSession}>
-                  <Trash2 className="mr-2 h-4 w-4" /> End
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Start a session to generate a QR code for students to scan.
-              </p>
-              <Button onClick={startSession} className="mt-4 w-full">
-                <QrIcon className="mr-2 h-5 w-5" /> Start Attendance
-              </Button>
-            </>
-          )}
+          <h2 className="text-lg font-semibold">Create Lecture</h2>
+          <div className="mt-3 flex gap-2">
+            <Input
+              placeholder="Lecture title (e.g. Unit 1 – Intro)"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && startSession()}
+            />
+            <Button onClick={startSession}>
+              <Plus className="mr-1.5 h-4 w-4" /> Create
+            </Button>
+          </div>
 
-          <div className="mt-8">
-            <h3 className="font-semibold">Marked present ({records.length})</h3>
-            <ul className="mt-3 space-y-2">
-              {records.length === 0 && <li className="text-sm text-muted-foreground">No students yet.</li>}
-              {records.map((r) => (
-                <StudentRow key={r.id} studentId={r.student_id} time={r.marked_at} />
+          {sessions.length > 0 && (
+            <ul className="mt-4 space-y-2">
+              {sessions.map((s) => (
+                <li
+                  key={s.id}
+                  onClick={() => setSelectedId(s.id)}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
+                    s.id === selectedId ? "border-primary bg-brand-soft" : "border-border bg-muted/40"
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{s.title || "Untitled lecture"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(s.created_at).toLocaleDateString(undefined, {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </p>
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteSession(s.id);
+                    }}
+                    className="rounded-lg p-2 text-muted-foreground hover:text-destructive"
+                    aria-label="Delete lecture"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
               ))}
             </ul>
-          </div>
+          )}
         </div>
+
+        <div className="rounded-2xl border border-border bg-card p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">
+              {session ? session.title || "Untitled lecture" : "Students"}
+            </h2>
+            <span className="text-sm text-muted-foreground">
+              {records.length}/{members.length} present
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Tap a student to mark them present or absent.</p>
+
+          <ul className="mt-4 space-y-2">
+            {members.length === 0 && (
+              <li className="text-sm text-muted-foreground">No students have joined yet.</li>
+            )}
+            {members.map((m) => {
+              const rec = records.find((r) => r.student_id === m.student_id);
+              return (
+                <li key={m.student_id}>
+                  <button
+                    onClick={() => toggleStudent(m.student_id)}
+                    className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+                      rec ? "border-primary bg-brand-soft" : "border-border bg-muted/40"
+                    }`}
+                  >
+                    <span
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                        rec ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"
+                      }`}
+                    >
+                      {rec ? <Check className="h-5 w-5" /> : <X className="h-4 w-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{m.full_name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{m.email}</span>
+                    </span>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {rec ? "Present" : "Absent"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {session && (
+          <div className="rounded-2xl border border-border bg-card p-6">
+            <h2 className="text-lg font-semibold">QR Check-in</h2>
+            {active ? (
+              <>
+                <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
+                </div>
+                {qrDataUrl && (
+                  <div className="mt-4 flex justify-center">
+                    <img src={qrDataUrl} alt="Attendance QR" className="rounded-xl border border-border" />
+                  </div>
+                )}
+                <Button variant="destructive" className="mt-4 w-full" onClick={endSession}>
+                  <Trash2 className="mr-2 h-4 w-4" /> End check-in
+                </Button>
+              </>
+            ) : (
+              <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <QrIcon className="h-4 w-4" /> Check-in window closed for this lecture.
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
 
 function StudentRow({ studentId, time }: { studentId: string; time: string }) {
   const [name, setName] = useState<string>(studentId.slice(0, 8));
@@ -209,7 +336,7 @@ function StudentRow({ studentId, time }: { studentId: string; time: string }) {
   );
 }
 
-type Lecture = { id: string; date: string; present: boolean };
+type Lecture = { id: string; date: string; present: boolean; title: string };
 
 function MyAttendance({ classId, userId }: { classId: string; userId?: string }) {
   const [lectures, setLectures] = useState<Lecture[]>([]);
@@ -218,7 +345,7 @@ function MyAttendance({ classId, userId }: { classId: string; userId?: string })
     if (!userId) return;
     supabase
       .from("attendance_sessions")
-      .select("id,created_at")
+      .select("id,created_at,title")
       .eq("class_id", classId)
       .order("created_at", { ascending: false })
       .then(async ({ data: sessions }) => {
@@ -234,7 +361,7 @@ function MyAttendance({ classId, userId }: { classId: string; userId?: string })
           .eq("student_id", userId);
         const marked = new Set((recs ?? []).map((r) => r.session_id));
         setLectures(
-          list.map((s) => ({ id: s.id, date: s.created_at, present: marked.has(s.id) })),
+          list.map((s) => ({ id: s.id, date: s.created_at, title: s.title ?? "", present: marked.has(s.id) })),
         );
       });
   }, [classId, userId]);
@@ -286,7 +413,7 @@ function MyAttendance({ classId, userId }: { classId: string; userId?: string })
                 {l.present ? <Check className="h-5 w-5" /> : <X className="h-5 w-5" />}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">Lecture {lectures.length - i}</p>
+                <p className="truncate text-sm font-medium">{l.title || `Lecture ${lectures.length - i}`}</p>
                 <p className="text-xs text-muted-foreground">
                   {new Date(l.date).toLocaleDateString(undefined, {
                     day: "2-digit",
