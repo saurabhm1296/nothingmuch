@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Plus, BookMarked, Users } from "lucide-react";
+import { Plus, BookMarked, Users, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser, useUserRole, generateClassCode, classColor, CLASS_COLORS } from "@/lib/supabase-hooks";
 import { BottomNav } from "@/components/BottomNav";
