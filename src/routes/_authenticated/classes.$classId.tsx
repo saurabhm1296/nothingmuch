@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { ArrowLeft, QrCode as QrIcon, Users, Clock, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, QrCode as QrIcon, Users, Clock, RefreshCw, Trash2, Check, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser, useUserRole, classColor } from "@/lib/supabase-hooks";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,34 @@ function ClassDetailPage() {
   const active = session && new Date(session.expires_at).getTime() > now;
   const secondsLeft = session ? Math.max(0, Math.floor((new Date(session.expires_at).getTime() - now) / 1000)) : 0;
 
+  if (!isTeacher) {
+    return (
+      <div className="min-h-screen bg-background pb-20">
+        <div className="mx-auto max-w-3xl px-5 pt-6">
+          <div className="flex items-start gap-3">
+            <Link to="/classes" className="mt-1 shrink-0">
+              <ArrowLeft className="h-6 w-6" />
+            </Link>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">{cls.name}</h1>
+              {cls.subject && <p className="text-sm text-muted-foreground">{cls.subject}</p>}
+            </div>
+          </div>
+          {active && (
+            <div className="mt-4 rounded-xl bg-brand-soft px-4 py-3 text-sm text-primary">
+              A session is live. Tap{" "}
+              <Link to="/scan" className="font-semibold underline">
+                Scan QR
+              </Link>{" "}
+              to mark attendance.
+            </div>
+          )}
+          <MyAttendance classId={classId} userId={user?.id} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background pb-16">
       <div className={`${color.bg} px-5 pb-8 pt-6`}>
@@ -117,68 +145,50 @@ function ClassDetailPage() {
       </div>
 
       <div className="mx-auto max-w-3xl px-5 py-6">
-        {isTeacher ? (
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <h2 className="text-lg font-semibold">Attendance Session</h2>
-            {active ? (
-              <>
-                <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4" />
-                  Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-                </div>
-                {qrDataUrl && (
-                  <div className="mt-4 flex justify-center">
-                    <img src={qrDataUrl} alt="Attendance QR" className="rounded-xl border border-border" />
-                  </div>
-                )}
-                <p className="mt-3 text-center text-xs text-muted-foreground">
-                  Students scan to mark attendance
-                </p>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <Button variant="outline" onClick={startSession}>
-                    <RefreshCw className="mr-2 h-4 w-4" /> New Session
-                  </Button>
-                  <Button variant="destructive" onClick={endSession}>
-                    <Trash2 className="mr-2 h-4 w-4" /> End
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Start a session to generate a QR code for students to scan.
-                </p>
-                <Button onClick={startSession} className="mt-4 w-full">
-                  <QrIcon className="mr-2 h-5 w-5" /> Start Attendance
-                </Button>
-              </>
-            )}
-
-            <div className="mt-8">
-              <h3 className="font-semibold">Marked present ({records.length})</h3>
-              <ul className="mt-3 space-y-2">
-                {records.length === 0 && (
-                  <li className="text-sm text-muted-foreground">No students yet.</li>
-                )}
-                {records.map((r) => (
-                  <StudentRow key={r.id} studentId={r.student_id} time={r.marked_at} />
-                ))}
-              </ul>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <h2 className="text-lg font-semibold">Attendance</h2>
-            {active ? (
-              <div className="mt-3 rounded-xl bg-brand-soft p-4 text-sm text-primary">
-                A session is live. Tap <Link to="/scan" className="font-semibold underline">Scan QR</Link> to mark attendance.
+        <div className="rounded-2xl border border-border bg-card p-6">
+          <h2 className="text-lg font-semibold">Attendance Session</h2>
+          {active ? (
+            <>
+              <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <Clock className="h-4 w-4" />
+                Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
               </div>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">No active session right now.</p>
-            )}
-            <MyAttendance classId={classId} userId={user?.id} />
+              {qrDataUrl && (
+                <div className="mt-4 flex justify-center">
+                  <img src={qrDataUrl} alt="Attendance QR" className="rounded-xl border border-border" />
+                </div>
+              )}
+              <p className="mt-3 text-center text-xs text-muted-foreground">Students scan to mark attendance</p>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Button variant="outline" onClick={startSession}>
+                  <RefreshCw className="mr-2 h-4 w-4" /> New Session
+                </Button>
+                <Button variant="destructive" onClick={endSession}>
+                  <Trash2 className="mr-2 h-4 w-4" /> End
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Start a session to generate a QR code for students to scan.
+              </p>
+              <Button onClick={startSession} className="mt-4 w-full">
+                <QrIcon className="mr-2 h-5 w-5" /> Start Attendance
+              </Button>
+            </>
+          )}
+
+          <div className="mt-8">
+            <h3 className="font-semibold">Marked present ({records.length})</h3>
+            <ul className="mt-3 space-y-2">
+              {records.length === 0 && <li className="text-sm text-muted-foreground">No students yet.</li>}
+              {records.map((r) => (
+                <StudentRow key={r.id} studentId={r.student_id} time={r.marked_at} />
+              ))}
+            </ul>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
@@ -199,36 +209,99 @@ function StudentRow({ studentId, time }: { studentId: string; time: string }) {
   );
 }
 
+type Lecture = { id: string; date: string; present: boolean };
+
 function MyAttendance({ classId, userId }: { classId: string; userId?: string }) {
-  const [rows, setRows] = useState<{ marked_at: string }[]>([]);
+  const [lectures, setLectures] = useState<Lecture[]>([]);
+
   useEffect(() => {
     if (!userId) return;
     supabase
       .from("attendance_sessions")
-      .select("id")
+      .select("id,created_at")
       .eq("class_id", classId)
+      .order("created_at", { ascending: false })
       .then(async ({ data: sessions }) => {
-        const ids = sessions?.map((s) => s.id) ?? [];
-        if (!ids.length) return setRows([]);
-        const { data } = await supabase
+        const list = sessions ?? [];
+        if (!list.length) return setLectures([]);
+        const { data: recs } = await supabase
           .from("attendance_records")
-          .select("marked_at")
-          .in("session_id", ids)
-          .eq("student_id", userId)
-          .order("marked_at", { ascending: false });
-        setRows(data ?? []);
+          .select("session_id")
+          .in(
+            "session_id",
+            list.map((s) => s.id),
+          )
+          .eq("student_id", userId);
+        const marked = new Set((recs ?? []).map((r) => r.session_id));
+        setLectures(
+          list.map((s) => ({ id: s.id, date: s.created_at, present: marked.has(s.id) })),
+        );
       });
   }, [classId, userId]);
+
+  const total = lectures.length;
+  const present = lectures.filter((l) => l.present).length;
+  const absent = total - present;
+  const pct = total ? (present / total) * 100 : 0;
+
   return (
-    <div className="mt-6">
-      <h3 className="font-semibold">Your attendance</h3>
-      {rows.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">No records yet.</p>
+    <div className="mt-5">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary to-accent-foreground p-6 text-primary-foreground">
+        <p className="text-sm opacity-80">Attendance</p>
+        <p className="text-4xl font-bold">{pct.toFixed(1)}%</p>
+        <div className="mt-6 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <p className="text-xl font-bold">{total}</p>
+            <p className="text-xs opacity-80">Total</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold">{present}</p>
+            <p className="text-xs opacity-80">Present</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold">{absent}</p>
+            <p className="text-xs opacity-80">Absent</p>
+          </div>
+        </div>
+        <div className="absolute right-6 top-6 grid h-14 w-14 place-items-center rounded-full border-4 border-primary-foreground/40">
+          <span className="text-xs font-semibold">{Math.round(pct)}%</span>
+        </div>
+      </div>
+
+      <h3 className="mt-6 font-semibold">Lecture History</h3>
+      {lectures.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">No lectures yet.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
-          {rows.map((r, i) => (
-            <li key={i} className="rounded-lg bg-muted px-4 py-2.5 text-sm">
-              Present · {new Date(r.marked_at).toLocaleString()}
+        <ul className="mt-3 space-y-3">
+          {lectures.map((l, i) => (
+            <li
+              key={l.id}
+              className="flex items-center gap-3 rounded-xl bg-muted/60 px-4 py-3"
+            >
+              <span
+                className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                  l.present ? "bg-emerald-100 text-emerald-600" : "bg-red-100 text-red-500"
+                }`}
+              >
+                {l.present ? <Check className="h-5 w-5" /> : <X className="h-5 w-5" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">Lecture {lectures.length - i}</p>
+                <p className="text-xs text-muted-foreground">
+                  {new Date(l.date).toLocaleDateString(undefined, {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-medium ${
+                  l.present ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"
+                }`}
+              >
+                {l.present ? "Present" : "Absent"}
+              </span>
             </li>
           ))}
         </ul>
