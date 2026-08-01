@@ -30,6 +30,7 @@ function ClassesPage() {
   const [loading, setLoading] = useState(true);
   const [profileName, setProfileName] = useState<string>("");
   const [openCreate, setOpenCreate] = useState(false);
+  const [editClass, setEditClass] = useState<ClassRow | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
