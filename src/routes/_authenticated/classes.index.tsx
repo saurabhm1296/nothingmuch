@@ -93,7 +93,9 @@ function ClassesPage() {
               </p>
             </div>
           ) : (
-            classes.map((c) => <ClassCard key={c.id} c={c} />)
+            classes.map((c) => (
+              <ClassCard key={c.id} c={c} isTeacher={role === "teacher"} onEdit={() => setEditClass(c)} />
+            ))
           )}
         </div>
 
