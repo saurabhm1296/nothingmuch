@@ -125,6 +125,16 @@ function ClassesPage() {
           userId={user?.id ?? ""}
         />
       )}
+      {role === "teacher" && (
+        <EditCountDialog
+          cls={editClass}
+          onOpenChange={(v) => !v && setEditClass(null)}
+          onSaved={() => {
+            setEditClass(null);
+            loadClasses();
+          }}
+        />
+      )}
     </div>
   );
 }
