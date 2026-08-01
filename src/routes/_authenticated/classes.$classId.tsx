@@ -96,6 +96,34 @@ function ClassDetailPage() {
   const active = session && new Date(session.expires_at).getTime() > now;
   const secondsLeft = session ? Math.max(0, Math.floor((new Date(session.expires_at).getTime() - now) / 1000)) : 0;
 
+  if (!isTeacher) {
+    return (
+      <div className="min-h-screen bg-background pb-20">
+        <div className="mx-auto max-w-3xl px-5 pt-6">
+          <div className="flex items-start gap-3">
+            <Link to="/classes" className="mt-1 shrink-0">
+              <ArrowLeft className="h-6 w-6" />
+            </Link>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">{cls.name}</h1>
+              {cls.subject && <p className="text-sm text-muted-foreground">{cls.subject}</p>}
+            </div>
+          </div>
+          {active && (
+            <div className="mt-4 rounded-xl bg-brand-soft px-4 py-3 text-sm text-primary">
+              A session is live. Tap{" "}
+              <Link to="/scan" className="font-semibold underline">
+                Scan QR
+              </Link>{" "}
+              to mark attendance.
+            </div>
+          )}
+          <MyAttendance classId={classId} userId={user?.id} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background pb-16">
       <div className={`${color.bg} px-5 pb-8 pt-6`}>
@@ -117,68 +145,50 @@ function ClassDetailPage() {
       </div>
 
       <div className="mx-auto max-w-3xl px-5 py-6">
-        {isTeacher ? (
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <h2 className="text-lg font-semibold">Attendance Session</h2>
-            {active ? (
-              <>
-                <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4" />
-                  Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-                </div>
-                {qrDataUrl && (
-                  <div className="mt-4 flex justify-center">
-                    <img src={qrDataUrl} alt="Attendance QR" className="rounded-xl border border-border" />
-                  </div>
-                )}
-                <p className="mt-3 text-center text-xs text-muted-foreground">
-                  Students scan to mark attendance
-                </p>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <Button variant="outline" onClick={startSession}>
-                    <RefreshCw className="mr-2 h-4 w-4" /> New Session
-                  </Button>
-                  <Button variant="destructive" onClick={endSession}>
-                    <Trash2 className="mr-2 h-4 w-4" /> End
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Start a session to generate a QR code for students to scan.
-                </p>
-                <Button onClick={startSession} className="mt-4 w-full">
-                  <QrIcon className="mr-2 h-5 w-5" /> Start Attendance
-                </Button>
-              </>
-            )}
-
-            <div className="mt-8">
-              <h3 className="font-semibold">Marked present ({records.length})</h3>
-              <ul className="mt-3 space-y-2">
-                {records.length === 0 && (
-                  <li className="text-sm text-muted-foreground">No students yet.</li>
-                )}
-                {records.map((r) => (
-                  <StudentRow key={r.id} studentId={r.student_id} time={r.marked_at} />
-                ))}
-              </ul>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <h2 className="text-lg font-semibold">Attendance</h2>
-            {active ? (
-              <div className="mt-3 rounded-xl bg-brand-soft p-4 text-sm text-primary">
-                A session is live. Tap <Link to="/scan" className="font-semibold underline">Scan QR</Link> to mark attendance.
+        <div className="rounded-2xl border border-border bg-card p-6">
+          <h2 className="text-lg font-semibold">Attendance Session</h2>
+          {active ? (
+            <>
+              <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <Clock className="h-4 w-4" />
+                Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
               </div>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">No active session right now.</p>
-            )}
-            <MyAttendance classId={classId} userId={user?.id} />
+              {qrDataUrl && (
+                <div className="mt-4 flex justify-center">
+                  <img src={qrDataUrl} alt="Attendance QR" className="rounded-xl border border-border" />
+                </div>
+              )}
+              <p className="mt-3 text-center text-xs text-muted-foreground">Students scan to mark attendance</p>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Button variant="outline" onClick={startSession}>
+                  <RefreshCw className="mr-2 h-4 w-4" /> New Session
+                </Button>
+                <Button variant="destructive" onClick={endSession}>
+                  <Trash2 className="mr-2 h-4 w-4" /> End
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Start a session to generate a QR code for students to scan.
+              </p>
+              <Button onClick={startSession} className="mt-4 w-full">
+                <QrIcon className="mr-2 h-5 w-5" /> Start Attendance
+              </Button>
+            </>
+          )}
+
+          <div className="mt-8">
+            <h3 className="font-semibold">Marked present ({records.length})</h3>
+            <ul className="mt-3 space-y-2">
+              {records.length === 0 && <li className="text-sm text-muted-foreground">No students yet.</li>}
+              {records.map((r) => (
+                <StudentRow key={r.id} studentId={r.student_id} time={r.marked_at} />
+              ))}
+            </ul>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
