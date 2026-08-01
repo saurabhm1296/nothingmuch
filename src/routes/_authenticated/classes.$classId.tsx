@@ -345,7 +345,7 @@ function MyAttendance({ classId, userId }: { classId: string; userId?: string })
     if (!userId) return;
     supabase
       .from("attendance_sessions")
-      .select("id,created_at")
+      .select("id,created_at,title")
       .eq("class_id", classId)
       .order("created_at", { ascending: false })
       .then(async ({ data: sessions }) => {
