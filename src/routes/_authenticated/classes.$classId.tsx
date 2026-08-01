@@ -21,11 +21,15 @@ function ClassDetailPage() {
   const { user } = useAuthUser();
   const { role } = useUserRole(user?.id);
   const [cls, setCls] = useState<Cls | null>(null);
-  const [session, setSession] = useState<Sess | null>(null);
+  const [sessions, setSessions] = useState<Sess[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [records, setRecords] = useState<Rec[]>([]);
-  const [memberCount, setMemberCount] = useState(0);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [title, setTitle] = useState("");
   const [now, setNow] = useState(Date.now());
+
+  const session = sessions.find((s) => s.id === selectedId) ?? null;
 
   useEffect(() => {
     supabase.from("classes").select("*").eq("id", classId).maybeSingle().then(({ data }) => setCls(data));
@@ -38,46 +42,66 @@ function ClassDetailPage() {
     return () => clearInterval(t);
   }, []);
 
+  useEffect(() => {
+    if (!session) {
+      setQrDataUrl("");
+      setRecords([]);
+      return;
+    }
+    QRCode.toDataURL(`${window.location.origin}/scan?token=${session.token}`, { width: 320, margin: 1 }).then(
+      setQrDataUrl,
+    );
+    loadRecords(session.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
+
+  async function loadRecords(sessionId: string) {
+    const { data } = await supabase
+      .from("attendance_records")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("marked_at", { ascending: false });
+    setRecords(data ?? []);
+  }
+
   async function load() {
     if (!user) return;
-    const { count } = await supabase
-      .from("class_members")
-      .select("*", { count: "exact", head: true })
-      .eq("class_id", classId);
-    setMemberCount(count ?? 0);
+    const { data: mem } = await supabase.from("class_members").select("student_id").eq("class_id", classId);
+    const ids = (mem ?? []).map((m) => m.student_id);
+    if (ids.length) {
+      const { data: profs } = await supabase.from("profiles").select("id,full_name,email").in("id", ids);
+      setMembers(
+        ids.map((id) => {
+          const p = (profs ?? []).find((x) => x.id === id);
+          return { student_id: id, full_name: p?.full_name || "Student", email: p?.email || "" };
+        }),
+      );
+    } else setMembers([]);
 
-    const { data: latest } = await supabase
+    const { data: list } = await supabase
       .from("attendance_sessions")
       .select("*")
       .eq("class_id", classId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setSession(latest ?? null);
-    if (latest) {
-      const url = `${window.location.origin}/scan?token=${latest.token}`;
-      QRCode.toDataURL(url, { width: 320, margin: 1 }).then(setQrDataUrl);
-      const { data: recs } = await supabase
-        .from("attendance_records")
-        .select("*")
-        .eq("session_id", latest.id)
-        .order("marked_at", { ascending: false });
-      setRecords(recs ?? []);
-    } else {
-      setQrDataUrl("");
-      setRecords([]);
-    }
+      .order("created_at", { ascending: false });
+    setSessions(list ?? []);
+    setSelectedId((prev) => prev ?? list?.[0]?.id ?? null);
   }
 
   async function startSession() {
     if (!user) return;
+    const name = title.trim();
+    if (!name) return toast.error("Enter a lecture title");
     const token = crypto.randomUUID();
     const expires_at = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("attendance_sessions")
-      .insert({ class_id: classId, token, expires_at, created_by: user.id });
+      .insert({ class_id: classId, token, expires_at, created_by: user.id, title: name })
+      .select()
+      .maybeSingle();
     if (error) return toast.error(error.message);
-    toast.success("Session started (15 min)");
+    setTitle("");
+    toast.success("Lecture created");
+    setSelectedId(data?.id ?? null);
     load();
   }
 
@@ -89,6 +113,29 @@ function ClassDetailPage() {
       .eq("id", session.id);
     if (error) return toast.error(error.message);
     load();
+  }
+
+  async function deleteSession(id: string) {
+    await supabase.from("attendance_records").delete().eq("session_id", id);
+    const { error } = await supabase.from("attendance_sessions").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    if (selectedId === id) setSelectedId(null);
+    load();
+  }
+
+  async function toggleStudent(studentId: string) {
+    if (!session) return toast.error("Create or select a lecture first");
+    const existing = records.find((r) => r.student_id === studentId);
+    if (existing) {
+      const { error } = await supabase.from("attendance_records").delete().eq("id", existing.id);
+      if (error) return toast.error(error.message);
+    } else {
+      const { error } = await supabase
+        .from("attendance_records")
+        .insert({ session_id: session.id, student_id: studentId });
+      if (error) return toast.error(error.message);
+    }
+    loadRecords(session.id);
   }
 
   if (!cls) return <div className="p-10 text-center text-muted-foreground">Loading…</div>;
