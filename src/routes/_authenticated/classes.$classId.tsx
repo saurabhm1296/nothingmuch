@@ -336,7 +336,7 @@ function StudentRow({ studentId, time }: { studentId: string; time: string }) {
   );
 }
 
-type Lecture = { id: string; date: string; present: boolean };
+type Lecture = { id: string; date: string; present: boolean; title: string };
 
 function MyAttendance({ classId, userId }: { classId: string; userId?: string }) {
   const [lectures, setLectures] = useState<Lecture[]>([]);
@@ -361,7 +361,7 @@ function MyAttendance({ classId, userId }: { classId: string; userId?: string })
           .eq("student_id", userId);
         const marked = new Set((recs ?? []).map((r) => r.session_id));
         setLectures(
-          list.map((s) => ({ id: s.id, date: s.created_at, present: marked.has(s.id) })),
+          list.map((s) => ({ id: s.id, date: s.created_at, title: s.title ?? "", present: marked.has(s.id) })),
         );
       });
   }, [classId, userId]);
@@ -413,7 +413,7 @@ function MyAttendance({ classId, userId }: { classId: string; userId?: string })
                 {l.present ? <Check className="h-5 w-5" /> : <X className="h-5 w-5" />}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">Lecture {lectures.length - i}</p>
+                <p className="truncate text-sm font-medium">{l.title || `Lecture ${lectures.length - i}`}</p>
                 <p className="text-xs text-muted-foreground">
                   {new Date(l.date).toLocaleDateString(undefined, {
                     day: "2-digit",
