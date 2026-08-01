@@ -209,36 +209,99 @@ function StudentRow({ studentId, time }: { studentId: string; time: string }) {
   );
 }
 
+type Lecture = { id: string; date: string; present: boolean };
+
 function MyAttendance({ classId, userId }: { classId: string; userId?: string }) {
-  const [rows, setRows] = useState<{ marked_at: string }[]>([]);
+  const [lectures, setLectures] = useState<Lecture[]>([]);
+
   useEffect(() => {
     if (!userId) return;
     supabase
       .from("attendance_sessions")
-      .select("id")
+      .select("id,created_at")
       .eq("class_id", classId)
+      .order("created_at", { ascending: false })
       .then(async ({ data: sessions }) => {
-        const ids = sessions?.map((s) => s.id) ?? [];
-        if (!ids.length) return setRows([]);
-        const { data } = await supabase
+        const list = sessions ?? [];
+        if (!list.length) return setLectures([]);
+        const { data: recs } = await supabase
           .from("attendance_records")
-          .select("marked_at")
-          .in("session_id", ids)
-          .eq("student_id", userId)
-          .order("marked_at", { ascending: false });
-        setRows(data ?? []);
+          .select("session_id")
+          .in(
+            "session_id",
+            list.map((s) => s.id),
+          )
+          .eq("student_id", userId);
+        const marked = new Set((recs ?? []).map((r) => r.session_id));
+        setLectures(
+          list.map((s) => ({ id: s.id, date: s.created_at, present: marked.has(s.id) })),
+        );
       });
   }, [classId, userId]);
+
+  const total = lectures.length;
+  const present = lectures.filter((l) => l.present).length;
+  const absent = total - present;
+  const pct = total ? (present / total) * 100 : 0;
+
   return (
-    <div className="mt-6">
-      <h3 className="font-semibold">Your attendance</h3>
-      {rows.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">No records yet.</p>
+    <div className="mt-5">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary to-accent-foreground p-6 text-primary-foreground">
+        <p className="text-sm opacity-80">Attendance</p>
+        <p className="text-4xl font-bold">{pct.toFixed(1)}%</p>
+        <div className="mt-6 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <p className="text-xl font-bold">{total}</p>
+            <p className="text-xs opacity-80">Total</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold">{present}</p>
+            <p className="text-xs opacity-80">Present</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold">{absent}</p>
+            <p className="text-xs opacity-80">Absent</p>
+          </div>
+        </div>
+        <div className="absolute right-6 top-6 grid h-14 w-14 place-items-center rounded-full border-4 border-primary-foreground/40">
+          <span className="text-xs font-semibold">{Math.round(pct)}%</span>
+        </div>
+      </div>
+
+      <h3 className="mt-6 font-semibold">Lecture History</h3>
+      {lectures.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">No lectures yet.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
-          {rows.map((r, i) => (
-            <li key={i} className="rounded-lg bg-muted px-4 py-2.5 text-sm">
-              Present · {new Date(r.marked_at).toLocaleString()}
+        <ul className="mt-3 space-y-3">
+          {lectures.map((l, i) => (
+            <li
+              key={l.id}
+              className="flex items-center gap-3 rounded-xl bg-muted/60 px-4 py-3"
+            >
+              <span
+                className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                  l.present ? "bg-emerald-100 text-emerald-600" : "bg-red-100 text-red-500"
+                }`}
+              >
+                {l.present ? <Check className="h-5 w-5" /> : <X className="h-5 w-5" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">Lecture {lectures.length - i}</p>
+                <p className="text-xs text-muted-foreground">
+                  {new Date(l.date).toLocaleDateString(undefined, {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-medium ${
+                  l.present ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"
+                }`}
+              >
+                {l.present ? "Present" : "Absent"}
+              </span>
             </li>
           ))}
         </ul>
