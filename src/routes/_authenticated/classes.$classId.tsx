@@ -187,60 +187,138 @@ function ClassDetailPage() {
             <span className={`rounded-full px-3 py-1.5 text-xs font-mono font-semibold ${color.chip}`}>{cls.code}</span>
           </div>
           <div className={`mt-3 flex items-center gap-1.5 text-sm ${color.text} opacity-80`}>
-            <Users className="h-4 w-4" /> {memberCount} students
+            <Users className="h-4 w-4" /> {members.length} students
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-3xl px-5 py-6">
+      <div className="mx-auto max-w-3xl space-y-6 px-5 py-6">
         <div className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-lg font-semibold">Attendance Session</h2>
-          {active ? (
-            <>
-              <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-                <Clock className="h-4 w-4" />
-                Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-              </div>
-              {qrDataUrl && (
-                <div className="mt-4 flex justify-center">
-                  <img src={qrDataUrl} alt="Attendance QR" className="rounded-xl border border-border" />
-                </div>
-              )}
-              <p className="mt-3 text-center text-xs text-muted-foreground">Students scan to mark attendance</p>
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <Button variant="outline" onClick={startSession}>
-                  <RefreshCw className="mr-2 h-4 w-4" /> New Session
-                </Button>
-                <Button variant="destructive" onClick={endSession}>
-                  <Trash2 className="mr-2 h-4 w-4" /> End
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Start a session to generate a QR code for students to scan.
-              </p>
-              <Button onClick={startSession} className="mt-4 w-full">
-                <QrIcon className="mr-2 h-5 w-5" /> Start Attendance
-              </Button>
-            </>
-          )}
+          <h2 className="text-lg font-semibold">Create Lecture</h2>
+          <div className="mt-3 flex gap-2">
+            <Input
+              placeholder="Lecture title (e.g. Unit 1 – Intro)"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && startSession()}
+            />
+            <Button onClick={startSession}>
+              <Plus className="mr-1.5 h-4 w-4" /> Create
+            </Button>
+          </div>
 
-          <div className="mt-8">
-            <h3 className="font-semibold">Marked present ({records.length})</h3>
-            <ul className="mt-3 space-y-2">
-              {records.length === 0 && <li className="text-sm text-muted-foreground">No students yet.</li>}
-              {records.map((r) => (
-                <StudentRow key={r.id} studentId={r.student_id} time={r.marked_at} />
+          {sessions.length > 0 && (
+            <ul className="mt-4 space-y-2">
+              {sessions.map((s) => (
+                <li
+                  key={s.id}
+                  onClick={() => setSelectedId(s.id)}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
+                    s.id === selectedId ? "border-primary bg-brand-soft" : "border-border bg-muted/40"
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{s.title || "Untitled lecture"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(s.created_at).toLocaleDateString(undefined, {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </p>
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteSession(s.id);
+                    }}
+                    className="rounded-lg p-2 text-muted-foreground hover:text-destructive"
+                    aria-label="Delete lecture"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
               ))}
             </ul>
-          </div>
+          )}
         </div>
+
+        <div className="rounded-2xl border border-border bg-card p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">
+              {session ? session.title || "Untitled lecture" : "Students"}
+            </h2>
+            <span className="text-sm text-muted-foreground">
+              {records.length}/{members.length} present
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Tap a student to mark them present or absent.</p>
+
+          <ul className="mt-4 space-y-2">
+            {members.length === 0 && (
+              <li className="text-sm text-muted-foreground">No students have joined yet.</li>
+            )}
+            {members.map((m) => {
+              const rec = records.find((r) => r.student_id === m.student_id);
+              return (
+                <li key={m.student_id}>
+                  <button
+                    onClick={() => toggleStudent(m.student_id)}
+                    className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+                      rec ? "border-primary bg-brand-soft" : "border-border bg-muted/40"
+                    }`}
+                  >
+                    <span
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                        rec ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"
+                      }`}
+                    >
+                      {rec ? <Check className="h-5 w-5" /> : <X className="h-4 w-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{m.full_name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{m.email}</span>
+                    </span>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {rec ? "Present" : "Absent"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {session && (
+          <div className="rounded-2xl border border-border bg-card p-6">
+            <h2 className="text-lg font-semibold">QR Check-in</h2>
+            {active ? (
+              <>
+                <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  Expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
+                </div>
+                {qrDataUrl && (
+                  <div className="mt-4 flex justify-center">
+                    <img src={qrDataUrl} alt="Attendance QR" className="rounded-xl border border-border" />
+                  </div>
+                )}
+                <Button variant="destructive" className="mt-4 w-full" onClick={endSession}>
+                  <Trash2 className="mr-2 h-4 w-4" /> End check-in
+                </Button>
+              </>
+            ) : (
+              <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <QrIcon className="h-4 w-4" /> Check-in window closed for this lecture.
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
 
 function StudentRow({ studentId, time }: { studentId: string; time: string }) {
   const [name, setName] = useState<string>(studentId.slice(0, 8));
