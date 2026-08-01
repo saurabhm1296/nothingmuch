@@ -19,6 +19,7 @@ type ClassRow = {
   code: string;
   color: string;
   teacher_id: string;
+  mock_student_count: number | null;
   member_count?: number;
 };
 
