@@ -111,6 +111,90 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
+        <div
+          id="splash-screen"
+          className="splash-screen"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "oklch(0.48 0.15 285)",
+            transition: "opacity 0.5s ease",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 96,
+              height: 96,
+              borderRadius: 24,
+              backgroundColor: "rgba(255,255,255,0.15)",
+            }}
+          >
+            <svg
+              width="48"
+              height="48"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="rgba(255,255,255,0.9)"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M22 10v6" />
+              <path d="M2 10l10-5 10 5-10 5z" />
+              <path d="M6 12v5c3 3 9 3 12 0v-5" />
+            </svg>
+          </div>
+          <h1
+            style={{
+              marginTop: 24,
+              fontSize: 32,
+              fontWeight: 700,
+              color: "white",
+              letterSpacing: "-0.02em",
+            }}
+          >
+            AttendEase
+          </h1>
+          <p
+            style={{
+              marginTop: 8,
+              fontSize: 14,
+              color: "rgba(255,255,255,0.7)",
+            }}
+          >
+            Smart Attendance Management
+          </p>
+          <div className="splash-spinner" style={{ marginTop: 32 }} />
+        </div>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                function hideSplash() {
+                  var splash = document.getElementById('splash-screen');
+                  if (!splash) return;
+                  splash.style.opacity = '0';
+                  setTimeout(function() {
+                    splash.style.display = 'none';
+                  }, 500);
+                }
+                if (document.readyState === 'complete') {
+                  hideSplash();
+                } else {
+                  window.addEventListener('load', hideSplash);
+                }
+              })();
+            `,
+          }}
+        />
         <Scripts />
       </body>
     </html>
