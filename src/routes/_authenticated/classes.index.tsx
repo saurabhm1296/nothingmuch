@@ -275,25 +275,32 @@ function CreateClassDialog({
 }) {
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
+  const [code, setCode] = useState("");
   const [color, setColor] = useState("violet");
   const [busy, setBusy] = useState(false);
 
   async function submit() {
     if (!name.trim()) return toast.error("Name required");
+    const custom = code.trim().toUpperCase();
+    if (custom && (custom.length < 4 || custom.length > 10 || !/^[A-Z0-9]+$/.test(custom)))
+      return toast.error("Code must be 4–10 letters/numbers");
+    const finalCode = custom || generateClassCode();
     setBusy(true);
-    const code = generateClassCode();
     const { data, error } = await supabase
       .from("classes")
-      .insert({ name: name.trim(), subject: subject.trim(), color, code, teacher_id: userId })
+      .insert({ name: name.trim(), subject: subject.trim(), color, code: finalCode, teacher_id: userId })
       .select("id")
       .single();
     setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success(`Class created: ${code}`);
+    if (error)
+      return toast.error(error.message.includes("duplicate") ? "That class code is already taken" : error.message);
+    toast.success(`Class created: ${finalCode}`);
     setName("");
     setSubject("");
+    setCode("");
     onCreated(data.id);
   }
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
