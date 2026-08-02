@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { ArrowLeft, QrCode as QrIcon, Users, Clock, Trash2, Check, X, Plus } from "lucide-react";
+import { ArrowLeft, QrCode as QrIcon, Users, Clock, Trash2, Check, X, Plus, Calendar as CalendarIcon } from "lucide-react";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser, useUserRole, classColor } from "@/lib/supabase-hooks";
 import { Button } from "@/components/ui/button";
