@@ -204,6 +204,16 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  useEffect(() => {
+    const splash = document.getElementById("splash-screen");
+    if (!splash || splash.getAttribute("data-hidden") === "true") return;
+    splash.setAttribute("data-hidden", "true");
+    splash.style.opacity = "0";
+    setTimeout(() => {
+      splash.style.display = "none";
+    }, 500);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
