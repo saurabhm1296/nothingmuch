@@ -128,6 +128,26 @@ function ClassDetailPage() {
     load();
   }
 
+  async function updateSessionDate(id: string) {
+    const v = dateDraft.current;
+    if (!v) return setEditDateId(null);
+    const existing = sessions.find((s) => s.id === id);
+    const base = existing ? new Date(existing.created_at) : new Date();
+    const [y, m, d] = v.split("-").map(Number);
+    const next = new Date(base);
+    next.setFullYear(y, m - 1, d);
+    const { error } = await supabase
+      .from("attendance_sessions")
+      .update({ created_at: next.toISOString() })
+      .eq("id", id);
+    if (error) return toast.error(error.message);
+    dateDraft.current = "";
+    setEditDateId(null);
+    toast.success("Lecture date updated");
+    load();
+  }
+
+
   async function toggleStudent(studentId: string) {
     if (!session) return toast.error("Create or select a lecture first");
     const existing = records.find((r) => r.student_id === studentId);
