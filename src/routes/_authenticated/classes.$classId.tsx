@@ -214,34 +214,59 @@ function ClassDetailPage() {
                 <li
                   key={s.id}
                   onClick={() => setSelectedId(s.id)}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
+                  className={`cursor-pointer rounded-xl border px-4 py-3 ${
                     s.id === selectedId ? "border-primary bg-brand-soft" : "border-border bg-muted/40"
                   }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{s.title || "Untitled lecture"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(s.created_at).toLocaleDateString(undefined, {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{s.title || "Untitled lecture"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(s.created_at).toLocaleDateString(undefined, {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </p>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditDateId(editDateId === s.id ? null : s.id);
+                      }}
+                      className="rounded-lg p-2 text-muted-foreground hover:text-primary"
+                      aria-label="Edit lecture date"
+                    >
+                      <CalendarIcon className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteSession(s.id);
+                      }}
+                      className="rounded-lg p-2 text-muted-foreground hover:text-destructive"
+                      aria-label="Delete lecture"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteSession(s.id);
-                    }}
-                    className="rounded-lg p-2 text-muted-foreground hover:text-destructive"
-                    aria-label="Delete lecture"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {editDateId === s.id && (
+                    <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
+                      <Input
+                        type="date"
+                        defaultValue={new Date(s.created_at).toISOString().slice(0, 10)}
+                        onChange={(e) => (dateDraft.current = e.target.value)}
+                      />
+                      <Button size="sm" onClick={() => updateSessionDate(s.id)}>
+                        Save
+                      </Button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           )}
+
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6">
