@@ -194,21 +194,32 @@ function EditCountDialog({
   onSaved: () => void;
 }) {
   const [value, setValue] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (cls) setValue(String(cls.mock_student_count ?? cls.member_count ?? 0));
+    if (cls) {
+      setValue(String(cls.mock_student_count ?? cls.member_count ?? 0));
+      setCode(cls.code);
+    }
   }, [cls]);
 
   async function save() {
     if (!cls) return;
     const n = parseInt(value, 10);
     if (isNaN(n) || n < 0) return toast.error("Enter a valid number");
+    const newCode = code.trim().toUpperCase();
+    if (newCode.length < 4 || newCode.length > 10 || !/^[A-Z0-9]+$/.test(newCode))
+      return toast.error("Code must be 4–10 letters/numbers");
     setBusy(true);
-    const { error } = await supabase.from("classes").update({ mock_student_count: n }).eq("id", cls.id);
+    const { error } = await supabase
+      .from("classes")
+      .update({ mock_student_count: n, code: newCode })
+      .eq("id", cls.id);
     setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success("Student count updated");
+    if (error)
+      return toast.error(error.message.includes("duplicate") ? "That class code is already taken" : error.message);
+    toast.success("Class updated");
     onSaved();
   }
 
@@ -216,15 +227,29 @@ function EditCountDialog({
     <Dialog open={!!cls} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit students joined</DialogTitle>
+          <DialogTitle>Edit class</DialogTitle>
         </DialogHeader>
-        <input
-          type="number"
-          min={0}
-          className="w-full rounded-lg bg-input px-4 py-3 outline-none"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
+        <div className="space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Class code</label>
+            <input
+              className="w-full rounded-lg bg-input px-4 py-3 font-mono uppercase tracking-widest outline-none"
+              value={code}
+              maxLength={10}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Students joined</label>
+            <input
+              type="number"
+              min={0}
+              className="w-full rounded-lg bg-input px-4 py-3 outline-none"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </div>
+        </div>
         <DialogFooter>
           <Button onClick={save} disabled={busy} className="w-full">
             {busy ? "Saving…" : "Save"}
@@ -234,6 +259,7 @@ function EditCountDialog({
     </Dialog>
   );
 }
+
 
 function CreateClassDialog({
   open,
@@ -249,25 +275,32 @@ function CreateClassDialog({
 }) {
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
+  const [code, setCode] = useState("");
   const [color, setColor] = useState("violet");
   const [busy, setBusy] = useState(false);
 
   async function submit() {
     if (!name.trim()) return toast.error("Name required");
+    const custom = code.trim().toUpperCase();
+    if (custom && (custom.length < 4 || custom.length > 10 || !/^[A-Z0-9]+$/.test(custom)))
+      return toast.error("Code must be 4–10 letters/numbers");
+    const finalCode = custom || generateClassCode();
     setBusy(true);
-    const code = generateClassCode();
     const { data, error } = await supabase
       .from("classes")
-      .insert({ name: name.trim(), subject: subject.trim(), color, code, teacher_id: userId })
+      .insert({ name: name.trim(), subject: subject.trim(), color, code: finalCode, teacher_id: userId })
       .select("id")
       .single();
     setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success(`Class created: ${code}`);
+    if (error)
+      return toast.error(error.message.includes("duplicate") ? "That class code is already taken" : error.message);
+    toast.success(`Class created: ${finalCode}`);
     setName("");
     setSubject("");
+    setCode("");
     onCreated(data.id);
   }
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -288,6 +321,14 @@ function CreateClassDialog({
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
           />
+          <input
+            className="w-full rounded-lg bg-input px-4 py-3 font-mono uppercase tracking-widest outline-none"
+            placeholder="Custom class code (optional)"
+            maxLength={10}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+          />
+
           <div className="flex gap-2">
             {CLASS_COLORS.map((c) => (
               <button

@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { ArrowLeft, QrCode as QrIcon, Users, Clock, Trash2, Check, X, Plus } from "lucide-react";
+import { ArrowLeft, QrCode as QrIcon, Users, Clock, Trash2, Check, X, Plus, Calendar as CalendarIcon } from "lucide-react";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthUser, useUserRole, classColor } from "@/lib/supabase-hooks";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,9 @@ function ClassDetailPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [title, setTitle] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [editDateId, setEditDateId] = useState<string | null>(null);
+  const dateDraft = useRef<string>("");
+
 
   const session = sessions.find((s) => s.id === selectedId) ?? null;
 
@@ -124,6 +128,26 @@ function ClassDetailPage() {
     load();
   }
 
+  async function updateSessionDate(id: string) {
+    const v = dateDraft.current;
+    if (!v) return setEditDateId(null);
+    const existing = sessions.find((s) => s.id === id);
+    const base = existing ? new Date(existing.created_at) : new Date();
+    const [y, m, d] = v.split("-").map(Number);
+    const next = new Date(base);
+    next.setFullYear(y, m - 1, d);
+    const { error } = await supabase
+      .from("attendance_sessions")
+      .update({ created_at: next.toISOString() })
+      .eq("id", id);
+    if (error) return toast.error(error.message);
+    dateDraft.current = "";
+    setEditDateId(null);
+    toast.success("Lecture date updated");
+    load();
+  }
+
+
   async function toggleStudent(studentId: string) {
     if (!session) return toast.error("Create or select a lecture first");
     const existing = records.find((r) => r.student_id === studentId);
@@ -214,34 +238,59 @@ function ClassDetailPage() {
                 <li
                   key={s.id}
                   onClick={() => setSelectedId(s.id)}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
+                  className={`cursor-pointer rounded-xl border px-4 py-3 ${
                     s.id === selectedId ? "border-primary bg-brand-soft" : "border-border bg-muted/40"
                   }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{s.title || "Untitled lecture"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(s.created_at).toLocaleDateString(undefined, {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{s.title || "Untitled lecture"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(s.created_at).toLocaleDateString(undefined, {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </p>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditDateId(editDateId === s.id ? null : s.id);
+                      }}
+                      className="rounded-lg p-2 text-muted-foreground hover:text-primary"
+                      aria-label="Edit lecture date"
+                    >
+                      <CalendarIcon className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteSession(s.id);
+                      }}
+                      className="rounded-lg p-2 text-muted-foreground hover:text-destructive"
+                      aria-label="Delete lecture"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteSession(s.id);
-                    }}
-                    className="rounded-lg p-2 text-muted-foreground hover:text-destructive"
-                    aria-label="Delete lecture"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {editDateId === s.id && (
+                    <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
+                      <Input
+                        type="date"
+                        defaultValue={new Date(s.created_at).toISOString().slice(0, 10)}
+                        onChange={(e) => (dateDraft.current = e.target.value)}
+                      />
+                      <Button size="sm" onClick={() => updateSessionDate(s.id)}>
+                        Save
+                      </Button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           )}
+
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6">
