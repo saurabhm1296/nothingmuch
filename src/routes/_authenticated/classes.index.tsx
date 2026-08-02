@@ -321,6 +321,14 @@ function CreateClassDialog({
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
           />
+          <input
+            className="w-full rounded-lg bg-input px-4 py-3 font-mono uppercase tracking-widest outline-none"
+            placeholder="Custom class code (optional)"
+            maxLength={10}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+          />
+
           <div className="flex gap-2">
             {CLASS_COLORS.map((c) => (
               <button
