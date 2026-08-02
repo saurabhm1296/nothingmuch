@@ -180,7 +180,8 @@ function RootShell({ children }: { children: ReactNode }) {
               (function() {
                 function hideSplash() {
                   var splash = document.getElementById('splash-screen');
-                  if (!splash) return;
+                  if (!splash || splash.getAttribute('data-hidden') === 'true') return;
+                  splash.setAttribute('data-hidden', 'true');
                   splash.style.opacity = '0';
                   setTimeout(function() {
                     splash.style.display = 'none';
