@@ -30,6 +30,9 @@ function ClassDetailPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [title, setTitle] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [editDateId, setEditDateId] = useState<string | null>(null);
+  const dateDraft = useRef<string>("");
+
 
   const session = sessions.find((s) => s.id === selectedId) ?? null;
 
