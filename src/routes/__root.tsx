@@ -174,28 +174,6 @@ function RootShell({ children }: { children: ReactNode }) {
           </p>
           <div className="splash-spinner" style={{ marginTop: 32 }} />
         </div>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                function hideSplash() {
-                  var splash = document.getElementById('splash-screen');
-                  if (!splash || splash.getAttribute('data-hidden') === 'true') return;
-                  splash.setAttribute('data-hidden', 'true');
-                  splash.style.opacity = '0';
-                  setTimeout(function() {
-                    splash.style.display = 'none';
-                  }, 500);
-                }
-                if (document.readyState === 'complete') {
-                  hideSplash();
-                } else {
-                  window.addEventListener('load', hideSplash);
-                }
-              })();
-            `,
-          }}
-        />
         <Scripts />
       </body>
     </html>
