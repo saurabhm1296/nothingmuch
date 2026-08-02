@@ -8,6 +8,18 @@ import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Sign In - AttendEase" },
+      { name: "description", content: "Sign in to AttendEase to track and manage class attendance." },
+      { property: "og:title", content: "Sign In - AttendEase" },
+      { property: "og:description", content: "Sign in to AttendEase to track and manage class attendance." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Sign In - AttendEase" },
+      { name: "twitter:description", content: "Sign in to AttendEase to track and manage class attendance." },
+    ],
+  }),
   component: AuthPage,
 });
 
