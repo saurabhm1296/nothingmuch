@@ -78,12 +78,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "AttendEase — Smart Attendance Management" },
-      { name: "description", content: "AttendEase makes classroom attendance effortless with QR codes for teachers and one-tap check-in for students." },
-      { property: "og:title", content: "AttendEase — Smart Attendance Management" },
-      { property: "og:description", content: "QR-based attendance for classrooms. Teachers generate a code, students scan to check in." },
+      { title: "Nothing much" },
+      { name: "description", content: "shhh....." },
+      { property: "og:title", content: "Nothing much" },
+      { property: "og:description", content: "shhh....." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Nothing much" },
+      { name: "twitter:description", content: "shhh....." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/0e980dd9-589d-4383-ac66-985e95ccca68/id-preview-37e48954--5a9ec0f3-a5c1-48ca-ba9f-8caadfbf54d8.lovable.app-1785641835558.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/0e980dd9-589d-4383-ac66-985e95ccca68/id-preview-37e48954--5a9ec0f3-a5c1-48ca-ba9f-8caadfbf54d8.lovable.app-1785641835558.png" },
     ],
     links: [
       {
